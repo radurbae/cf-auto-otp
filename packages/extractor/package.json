@@ -1,0 +1,54 @@
+{
+  "name": "@cf-auto-otp/extractor",
+  "version": "0.1.0",
+  "description": "Zero-dependency TypeScript OTP code and verification link extractor",
+  "keywords": [
+    "otp",
+    "email",
+    "verification",
+    "cloudflare-workers",
+    "extractor",
+    "2fa"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/radurbae/cf-auto-otp/tree/main/packages/extractor#readme",
+  "bugs": {
+    "url": "https://github.com/radurbae/cf-auto-otp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/radurbae/cf-auto-otp.git",
+    "directory": "packages/extractor"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

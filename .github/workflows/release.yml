@@ -1,0 +1,100 @@
+name: Release
+
+# Tag push (v*): verify, publish to npm, and create a GitHub Release.
+# Manual run: verify and do a publish dry-run only. Nothing is released.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write # npm provenance
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      # Fail early: npm rejects provenance when repository.url does not match this repo.
+      - name: Check release metadata
+        if: github.event_name == 'push'
+        run: |
+          for pkg in extractor sdk; do
+            manifest="packages/$pkg/package.json"
+            version="$(jq -r .version "$manifest")"
+            repo="$(jq -r .repository.url "$manifest")"
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error file=$manifest::version $version does not match tag $GITHUB_REF_NAME"
+              exit 1
+            fi
+            if [ "$repo" != "git+https://github.com/$GITHUB_REPOSITORY.git" ]; then
+              echo "::error file=$manifest::repository.url $repo does not match $GITHUB_REPOSITORY"
+              exit 1
+            fi
+          done
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Wrangler dry-run
+        run: cd apps/worker && npx wrangler deploy --dry-run
+
+      - name: Publish dry-run
+        if: github.event_name != 'push'
+        run: |
+          pnpm --filter @cf-auto-otp/extractor publish --access public --no-git-checks --dry-run
+          pnpm --filter @cf-auto-otp/sdk publish --access public --no-git-checks --dry-run
+
+      # Skips versions already on npm, so a partly failed release can be re-run.
+      - name: Publish to npm
+        if: github.event_name == 'push'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for pkg in extractor sdk; do
+            name="@cf-auto-otp/$pkg"
+            version="$(jq -r .version "packages/$pkg/package.json")"
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already published, skipping"
+              continue
+            fi
+            pnpm --filter "$name" publish --access public --provenance --no-git-checks
+          done
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists, skipping"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+          fi

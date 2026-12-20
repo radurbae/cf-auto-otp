@@ -1,0 +1,26 @@
+name = "cf-auto-otp"
+main = "src/index.ts"
+compatibility_date = "2025-02-14"
+
+# Copy to wrangler.local.toml (gitignored) for real deployments:
+#   cp wrangler.toml wrangler.local.toml
+#   wrangler d1 create cf-auto-otp-db
+#   wrangler d1 migrations apply cf-auto-otp-db --remote --config wrangler.local.toml
+[[d1_databases]]
+binding = "DB"
+database_name = "cf-auto-otp-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+# NEVER place API_KEY or WEBHOOK_DEFAULT_SECRET in wrangler.toml or wrangler.local.toml.
+# Set secrets via CLI:
+#   wrangler secret put API_KEY --config wrangler.local.toml
+#   wrangler secret put WEBHOOK_DEFAULT_SECRET --config wrangler.local.toml
+[vars]
+ALLOWED_DOMAINS = "example.com"
+ALLOWED_RECIPIENT_REGEX = ""
+DEFAULT_TTL_SECONDS = "900"
+REDACT_BODY = "false"
+ALLOW_HTTP_WEBHOOKS = "false"
